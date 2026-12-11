@@ -31,6 +31,7 @@
 
   /* ---------- helpers ---------- */
   var page = document.body.dataset.page || "home";
+  var DEF_IMAGES = JSON.parse(JSON.stringify((typeof SITE === "object" && SITE.images) || {}));
   var PH_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 15l5-4 4 3 3-2 6 4"/><circle cx="9" cy="9" r="1.3"/></svg>';
   var PLAY_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
   var WA_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.04 2a9.9 9.9 0 0 0-8.5 14.96L2 22l5.2-1.5A9.9 9.9 0 1 0 12.04 2Zm0 18.1a8.1 8.1 0 0 1-4.13-1.13l-.3-.18-3.08.89.9-3-.2-.31A8.1 8.1 0 1 1 12.04 20.1Zm4.45-6.06c-.24-.12-1.44-.71-1.66-.79-.22-.08-.39-.12-.55.12-.16.24-.63.79-.77.95-.14.16-.28.18-.52.06a6.6 6.6 0 0 1-1.94-1.2 7.3 7.3 0 0 1-1.34-1.67c-.14-.24-.02-.37.1-.49.11-.11.24-.28.36-.42.12-.14.16-.24.24-.4.08-.16.04-.3-.02-.42-.06-.12-.55-1.32-.75-1.8-.2-.47-.4-.41-.55-.42h-.47c-.16 0-.42.06-.64.3-.22.24-.84.82-.84 2s.86 2.32.98 2.48c.12.16 1.7 2.6 4.1 3.65.57.25 1.02.4 1.37.5.58.18 1.1.16 1.51.1.46-.07 1.44-.59 1.64-1.16.2-.57.2-1.06.14-1.16-.06-.1-.22-.16-.46-.28Z"/></svg>';
@@ -77,17 +78,25 @@
   function phIcon(imgSrc) {
     return '<div class="ph">' + (imgSrc ? '<img src="' + esc(imgSrc) + '" alt="" loading="lazy">' : PH_ICON) + "</div>";
   }
-  function siteImg(key) { return (SITE.images && SITE.images[key]) || ""; }
+  function siteImg(key) { return (SITE.images && SITE.images[key]) || DEF_IMAGES[key] || ""; }
+  function venueImg(type) { return ((SITE.images && SITE.images.venues) || {})[type] || (DEF_IMAGES.venues || {})[type] || ""; }
+  // product cards use a 600px copy of the built-in photos (about 3x lighter); uploaded photos are already compressed
+  function thumb(u) { return /^img\/products\/[\w-]+\.webp$/.test(u || "") ? u.replace("img/products/", "img/products/sm/") : u; }
 
   function $(sel, root) { return (root || document).querySelector(sel); }
 
   /* ---------- modal (video / project details) ---------- */
+  var modalReturn = null, heroWasPlaying = false;
   function openModal(html) {
     closeModal();
+    modalReturn = document.activeElement;
+    var hv = $(".hero-vid");
+    heroWasPlaying = !!(hv && !hv.paused);
+    if (heroWasPlaying) hv.pause();
     var m = document.createElement("div");
     m.className = "modal"; m.id = "modal";
     m.setAttribute("role", "dialog"); m.setAttribute("aria-modal", "true");
-    m.innerHTML = '<div class="modal-box"><button class="modal-close" type="button" aria-label="Close">&times;</button>' + html + "</div>";
+    m.innerHTML = '<div class="modal-box"><button class="modal-close" type="button" aria-label="' + t("common.close") + '">&times;</button>' + html + "</div>";
     document.body.appendChild(m);
     document.body.style.overflow = "hidden";
     var cb = m.querySelector(".modal-close");
@@ -95,8 +104,14 @@
   }
   function closeModal() {
     var m = $("#modal");
-    if (m) m.remove();
+    if (!m) return;
+    m.remove();
     document.body.style.overflow = "";
+    var hv = $(".hero-vid");
+    if (hv && heroWasPlaying) { var pr = hv.play(); if (pr && pr.catch) pr.catch(function () {}); }
+    heroWasPlaying = false;
+    if (modalReturn && modalReturn.focus && document.contains(modalReturn)) modalReturn.focus();
+    modalReturn = null;
   }
   function videoHtml(url) {
     var yt = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([\w-]{6,})/);
@@ -121,7 +136,7 @@
     ["contact.html", "nav.contact", "contact"]
   ];
 
-  function logo(variant) { return '<img class="logo-img" src="img/logo-' + variant + '.png" alt="UNI STEEL — Commercial Kitchen Solutions" width="1701" height="765">'; }
+  function logo(variant) { return '<img class="logo-img" src="img/logo-' + variant + '.webp" alt="UNI STEEL — Commercial Kitchen Solutions" width="400" height="182">'; }
 
   var THEME_KEY = "unisteel_theme";
   var THEME_ICONS = '<svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>' +
@@ -134,6 +149,10 @@
 
   function isActive(key) { return key === page || (key === "products" && page === "product"); }
 
+  function closeMenu() {
+    var n = $("#mobile-nav"), mb = $("#menu-btn");
+    if (n && n.classList.contains("open")) { n.classList.remove("open"); if (mb) mb.setAttribute("aria-expanded", "false"); }
+  }
   function renderHeader() {
     var links = NAV.map(function (n) {
       return '<a href="' + n[0] + '" class="' + (isActive(n[2]) ? "active" : "") + '">' + t(n[1]) + "</a>";
@@ -152,7 +171,7 @@
       '<button class="theme-btn" id="theme-btn" type="button" aria-label="' + t("theme.toggle") + '" title="' + t("theme.toggle") + '">' + THEME_ICONS + "</button>" +
       '<button class="lang-btn" id="lang-btn" type="button">' + t("lang.switch") + "</button>" +
       '<a href="contact.html" class="btn header-cta"><span>' + t("nav.cta") + '</span><span class="btn-ico"></span></a>' +
-      '<button class="menu-btn" id="menu-btn" type="button" aria-label="Menu" aria-expanded="false"><span></span></button>' +
+      '<button class="menu-btn" id="menu-btn" type="button" aria-label="' + t("nav.menu") + '" aria-expanded="false" aria-controls="mobile-nav"><span></span></button>' +
       "</div></div>" +
       '<nav class="mobile-nav" id="mobile-nav" aria-label="Mobile">' + links +
       '<a class="btn btn-primary" href="contact.html">' + t("nav.cta") + "</a></nav></div></header>";
@@ -164,6 +183,7 @@
       var open = $("#mobile-nav").classList.toggle("open");
       mb.setAttribute("aria-expanded", open);
     });
+    $("#mobile-nav").addEventListener("click", function (e) { if (e.target.closest("a")) closeMenu(); });
   }
 
   function renderFooter() {
@@ -192,14 +212,14 @@
   function productCard(p) {
     var cat = byId(CATEGORIES, p.cat) || { ar: "", en: "" };
     return '<a class="product-card" href="product.html?id=' + encodeURIComponent(p.id) + '">' +
-      ph("ph.product", "", p.images && p.images[0]) +
+      ph("ph.product", "", thumb(p.images && p.images[0])) +
       '<div class="cat-body"><span class="tag">' + name(cat) + "</span><h3>" + name(p) + "</h3><p>" + desc(p) +
       '</p><span class="cat-more">' + t("common.details") + " ›</span></div></a>";
   }
 
   function projectCard(p) {
     var type = byId(PROJECT_TYPES, p.type) || { ar: "", en: "" };
-    return '<article class="project-card" data-project="' + esc(p.id) + '" tabindex="0" role="button">' + ph("ph.project", "", p.images && p.images[0]) +
+    return '<article class="project-card" data-project="' + esc(p.id) + '" tabindex="0" role="button">' + ph("ph.project", "", (p.images && p.images[0]) || venueImg(p.type)) +
       '<div class="cat-body"><span class="tag">' + name(type) + "</span><h3>" + name(p) + "</h3>" +
       "<p><strong>" + t("projects.items") + "</strong> " + esc(rawName(p.items || {})) + "</p></div></article>";
   }
@@ -234,7 +254,7 @@
   function circlesHtml() {
     var vi = (SITE.images && SITE.images.venues) || {};
     return PROJECT_TYPES.map(function (v) {
-      return '<div class="circle">' + phIcon(vi[v.id]) + "<span>" + t("venue." + v.id) + "</span></div>";
+      return '<div class="circle">' + phIcon(vi[v.id] || venueImg(v.id)) + "<span>" + t("venue." + v.id) + "</span></div>";
     }).join("");
   }
 
@@ -247,7 +267,7 @@
     var out = "";
     for (var i = 1; i <= 3; i++) {
       out += '<article class="svc' + (i === 2 ? " hl" : "") + '"><h3>' + t("svc." + i + ".t") + "</h3><p>" + t("svc." + i + ".d") + "</p>" +
-        ph("ph.project", "", si[i - 1]) + '<a class="btn ' + (i === 2 ? "btn-primary" : "btn-dark") + '" href="solutions.html"><span>' + t("svc.more") +
+        ph("ph.project", "", si[i - 1] || (DEF_IMAGES.svc || [])[i - 1]) + '<a class="btn ' + (i === 2 ? "btn-primary" : "btn-dark") + '" href="solutions.html"><span>' + t("svc.more") +
         '</span><span class="btn-ico"></span></a></article>';
     }
     return out;
@@ -360,10 +380,16 @@
       var hv = SITE.heroVideo || "";
       var direct = /\.(mp4|webm)(\?|$)/i.test(hv);
       var still = (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) || (navigator.connection && navigator.connection.saveData);
-      hm.innerHTML = (direct ? '<video class="hero-vid" src="' + esc(hv) + '"' + (hi ? ' poster="' + esc(hi) + '"' : "") + (still ? "" : " autoplay") + ' muted loop playsinline preload="metadata" aria-hidden="true" tabindex="-1"></video>'
-        : hi ? '<img src="' + esc(hi) + '" alt="">' : "") +
+      hm.innerHTML = (direct ? '<video class="hero-vid" src="' + esc(hv) + '"' + (hi ? ' poster="' + esc(hi) + '"' : "") + ' muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video>'
+        : hi ? '<img src="' + esc(hi) + '" alt="" fetchpriority="high">' : "") +
         (SITE.heroVideo ? '<button class="play hero-play" type="button" data-video="' + esc(SITE.heroVideo) + '" aria-label="' + t("hero.watch") + '">' + PLAY_ICON + "<em>" + t("hero.watch") + "</em></button>" : "") +
-        (hi ? "" : '<span class="ph-label">' + t("hero.media") + "</span>");
+        ((hi || direct) ? "" : '<span class="ph-label">' + t("hero.media") + "</span>");
+      var hvEl = direct && $(".hero-vid", hm);
+      if (hvEl && !still && window.matchMedia && matchMedia("(min-width: 760px)").matches) {
+        hvEl.preload = "auto";
+        var pp = hvEl.play();
+        if (pp && pp.catch) pp.catch(function () {});
+      }
       hm.classList.toggle("has-img", !!hi);
 
       // two product cards floating over the hero photo
@@ -372,7 +398,7 @@
         var picks = ["pizza-oven", "display-showcase"].map(function (id) { return byId(PRODUCTS, id); }).filter(function (p) { return p && p.images && p.images[0]; });
         if (picks.length < 2) picks = PRODUCTS.filter(function (p) { return p.images && p.images[0]; }).slice(0, 2);
         hf.innerHTML = picks.map(function (p) {
-          return '<a class="hero-float" href="product.html?id=' + encodeURIComponent(p.id) + '"><img src="' + esc(p.images[0]) + '" alt="" loading="lazy">' +
+          return '<a class="hero-float" href="product.html?id=' + encodeURIComponent(p.id) + '"><img src="' + esc(thumb(p.images[0])) + '" alt="" loading="lazy">' +
             "<span><b>" + name(p) + "</b><small>" + t("common.quote") + " ›</small></span></a>";
         }).join("");
       }
@@ -380,7 +406,7 @@
       var featured = PRODUCTS.filter(function (p) { return p.featured; });
       if (!featured.length) featured = DEFAULT_FEATURED.map(function (id) { return byId(PRODUCTS, id); }).filter(Boolean);
       // keep the rail from looking empty when only a few products are marked for the home page
-      PRODUCTS.forEach(function (p) { if (featured.length < 6 && featured.indexOf(p) < 0) featured.push(p); });
+      PRODUCTS.forEach(function (p) { if (featured.length < 4 && featured.indexOf(p) < 0) featured.push(p); });
       $("#home-rail").innerHTML = featured.slice(0, 12).map(productCard).join("");
       startRail($("#home-rail"));
       $("#home-svc").innerHTML = svcHtml();
@@ -423,7 +449,7 @@
           }).join("") + "</div>";
         }
       } else {
-        gallery = ph("ph.product", "main") + '<div class="thumbs">' + [1, 2, 3].map(function () { return ph("ph.product", ""); }).join("") + "</div>";
+        gallery = ph("ph.product", "main");
       }
       var msg = t("wa.product") + rawName(p);
       var related = PRODUCTS.filter(function (x) { return x.cat === p.cat && x.id !== p.id; }).slice(0, 3);
@@ -494,9 +520,7 @@
       info += '<div class="info-item"><h3>' + t("info.address") + '</h3><p style="direction:inherit">' + name(SITE.address) + "</p></div>";
       var hrs = rawName(SITE.hours || {});
       if (hrs) info += '<div class="info-item"><h3>' + t("info.hours") + '</h3><p style="direction:inherit">' + esc(hrs) + "</p></div>";
-      info += SITE.mapEmbed
-        ? '<iframe class="map-ph" src="' + esc(SITE.mapEmbed) + '" loading="lazy" style="border:0;width:100%" title="Map"></iframe>'
-        : ph("ph.map", "map-ph");
+      if (SITE.mapEmbed) info += '<iframe class="map-ph" src="' + esc(SITE.mapEmbed) + '" loading="lazy" style="border:0;width:100%" title="' + t("info.address") + '"></iframe>';
       $("#contact-info").innerHTML = info;
       renderFaq();
     }
@@ -511,6 +535,8 @@
     document.querySelectorAll("[data-i18n-ph]").forEach(function (el) { el.placeholder = t(el.dataset.i18nPh); });
     var tk = document.body.dataset.title;
     document.title = (tk ? t(tk) + " | " : "") + "UNI STEEL — Commercial Kitchen Solutions";
+    var md = document.querySelector('meta[name="description"]');
+    if (md && STR[lang]["meta." + page]) md.setAttribute("content", t("meta." + page));
     document.querySelectorAll("[data-wa]").forEach(function (a) { a.href = waLink(t(a.dataset.wa)); });
   }
 
@@ -576,6 +602,11 @@
   function setLang(l) {
     lang = l;
     try { localStorage.setItem(LANG_KEY, l); } catch (e) {}
+    if (params.get("lang") && window.history && history.replaceState) {
+      params.delete("lang");
+      var qs = params.toString();
+      history.replaceState(null, "", location.pathname + (qs ? "?" + qs : "") + location.hash);
+    }
     renderAll();
   }
 
@@ -599,10 +630,20 @@
     var pr = e.target.closest("[data-project]");
     if (pr) { openProject(pr.dataset.project); return; }
     if (e.target.closest(".modal-close") || e.target.id === "modal") closeModal();
+    if (!e.target.closest(".site-header")) closeMenu();
   });
 
   document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape") closeModal();
+    if (e.key === "Escape") { closeModal(); closeMenu(); }
+    var m = $("#modal");
+    if (m && e.key === "Tab") {
+      var f = m.querySelectorAll('button, a[href], iframe, video[controls], [tabindex]:not([tabindex="-1"])');
+      if (f.length) {
+        var first = f[0], last = f[f.length - 1];
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      }
+    }
     if ((e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches("[data-project]")) {
       e.preventDefault(); openProject(e.target.dataset.project);
     }
@@ -615,10 +656,10 @@
     var status = $("#form-status");
     var v = function (id) { return (f.querySelector(id).value || "").trim(); };
     var bad = !v("#f-name") ? "#f-name" : (v("#f-phone").replace(/\D/g, "").length < 7 ? "#f-phone" : "");
+    f.querySelectorAll("[aria-invalid]").forEach(function (el) { el.removeAttribute("aria-invalid"); });
     if (bad) {
       status.textContent = t(!v("#f-name") || !v("#f-phone") ? "f.required" : "f.phone.invalid");
-      status.style.background = "#fdecea"; status.style.color = "#8a1f11";
-      status.classList.add("show");
+      status.classList.add("show", "err");
       var badEl = f.querySelector(bad);
       badEl.setAttribute("aria-invalid", "true");
       badEl.focus(); // also scrolls the offending field into view on phones
@@ -652,7 +693,7 @@
     again.href = link; again.target = "_blank"; again.rel = "noopener"; again.textContent = t("common.wa");
     again.style.textDecoration = "underline";
     status.appendChild(again);
-    status.style.background = ""; status.style.color = "";
+    status.classList.remove("err");
     status.classList.add("show");
     window.open(link, "_blank", "noopener");
   });
@@ -688,13 +729,18 @@
     if (v && typeof v === "object") { Object.keys(v).forEach(function (k) { v[k] = resolveImages(v[k]); }); }
     return v;
   }
-  function fetchJson(url) {
-    return fetch(url).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+  function fetchJson(url, ms) {
+    var ctl = window.AbortController ? new AbortController() : null;
+    var timer = ctl ? setTimeout(function () { ctl.abort(); }, ms || 4000) : 0;
+    return fetch(url, ctl ? { signal: ctl.signal } : undefined)
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .catch(function () { return null; })
+      .then(function (j) { clearTimeout(timer); return j; });
   }
   function loadContent() {
     // visitors read the content straight from GitHub; on localhost, or if GitHub has nothing yet, use the server
     var first = (contentBase() && !ON_LOCALHOST)
-      ? fetchJson(contentBase() + "content.json?t=" + Math.floor(Date.now() / 60000))
+      ? fetchJson(contentBase() + "content.json", 3000)
       : Promise.resolve(null);
     return first.then(function (c) { return c || fetchJson("/api/content"); })
       .then(function (c) {

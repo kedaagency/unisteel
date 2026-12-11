@@ -7,3 +7,8 @@ node_modules
 3.png
 4.png
 board-creations
+*.zip
+.claude
+*.jpeg
+*.eps
+*.ai

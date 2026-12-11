@@ -1,8 +1,8 @@
 :root {
   --orange: #f26b1d;
-  --orange-dark: #d9560c;
+  --orange-dark: #b8470a;
   --ink: #1b1b1b;
-  --steel: #66707a;
+  --steel: #555e67;
   --steel-light: #b9c0c6;
   --line: #e4e0d8;
   --bg: #f5f3ef;
@@ -540,3 +540,9 @@ body.scrolled .pill { box-shadow: 0 16px 36px rgba(0, 0, 0, .32); }
 @keyframes playring { 0% { box-shadow: 0 8px 24px rgba(0, 0, 0, .25), 0 0 0 0 rgba(242, 107, 29, .55); } 70%, 100% { box-shadow: 0 8px 24px rgba(0, 0, 0, .25), 0 0 0 18px rgba(242, 107, 29, 0); } }
 @media (prefers-reduced-motion: no-preference) { .hero-play { animation: playring 2.8s ease-out 1.4s infinite; } .hero-play:hover { animation: none; } }
 @media (max-width: 520px) { .hero-play em { font-size: .92rem; } .hero-play { padding-inline: 10px 16px; } [dir="rtl"] .hero-play { padding-inline: 16px 10px; } }
+
+/* form error state follows the theme */
+.form-status.err { background: #fdecea; color: #8a1f11; }
+:root[data-theme="dark"] .form-status.err { background: #3a1d19; color: #ffb4a6; }
+/* the floating call / WhatsApp buttons must not cover the footer's last lines on phones */
+@media (max-width: 700px) { .footer-bottom { padding-bottom: 92px; } }

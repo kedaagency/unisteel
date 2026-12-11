@@ -88,15 +88,37 @@
     github_failed: "GitHub رفض الحفظ. جرّب تاني بعد شوية."
   };
 
+  function contactError() {
+    var list = content.site.contacts || [];
+    if (!list.length) return "لازم يفضل شخص واحد على الأقل في «أرقام التواصل».";
+    var noPhone = list.some(function (c) { return !String(c.phone || "").trim(); });
+    return noPhone ? "في شخص في «أرقام التواصل» من غير رقم موبايل. اكتب الرقم أو امسحه." : "";
+  }
+  // saves go out one at a time (quick clicks on several switches used to overwrite each other)
+  var saveQueue = Promise.resolve(), pendingSaves = 0;
   function save(msg) {
-    var bad = siteLinkError();
+    var bad = siteLinkError() || contactError();
     if (bad) { toast(bad, true); return Promise.resolve(false); }
-    return api("/api/content", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(content) })
-      .then(function (j) { content = j.content; dirty = false; syncDirty(); toast(msg || "تم الحفظ ✓"); return true; })
-      .catch(function (e) {
-        if (e.message !== "auth") toast(STORAGE_ERRORS[e.code] || "فشل الحفظ. جرّب تاني.", true);
-        return false;
-      });
+    pendingSaves++;
+    var run = saveQueue.then(function () {
+      return api("/api/content", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(content) })
+        .then(function (j) {
+          pendingSaves--;
+          if (pendingSaves > 0) content._v = j.content._v; // another save is waiting: keep the newer edits on screen, take the new version
+          else { content = j.content; dirty = false; syncDirty(); }
+          toast(msg || "تم الحفظ ✓ بيظهر على الموقع خلال دقايق");
+          return true;
+        })
+        .catch(function (e) {
+          pendingSaves--;
+          if (e.message !== "auth") {
+            toast(e.code === "conflict" ? "في تعديل اتحفظ من مكان تاني (تاب تاني أو مستخدم تاني). اعمل تحديث للصفحة (Refresh) وعدّل تاني." : STORAGE_ERRORS[e.code] || "فشل الحفظ. جرّب تاني.", true);
+          }
+          return false;
+        });
+    });
+    saveQueue = run.then(function () {}, function () {});
+    return run;
   }
   /* delete / toggle: if the save fails, put the list back the way it was so the screen never lies */
   function saveOrRevert(snapshot, msg) {
@@ -165,7 +187,8 @@
   function videoError(e) {
     if (e.message === "auth") return;
     var m = {
-      too_large: "الفيديو كبير. أقصى حجم 20 ميجا.", unsupported_type: "نوع الفيديو مش مدعوم. استخدم MP4 أو WebM.",
+      too_large: "الفيديو كبير. أقصى حجم 20 ميجا.", unsupported_type: "نوع الفيديو مش مدعوم. استخدم MP4 أو WebM (فيديو الآيفون .MOV لازم يتحوّل MP4 الأول).",
+      upload_incomplete: "الرفع اتقطع في النص. ارفع الفيديو تاني.",
       video_unsupported: "رفع الفيديو شغال مع GitHub بس. استخدم رابط فيديو بدل الرفع.",
       storage_not_configured: STORAGE_ERRORS.storage_not_configured, github_auth: STORAGE_ERRORS.github_auth,
       github_not_found: STORAGE_ERRORS.github_not_found, github_failed: STORAGE_ERRORS.github_failed
@@ -268,14 +291,14 @@
         return;
       }
       box.innerHTML = '<div class="vup-row"><label class="btn ghost sm">' + (cur && /\.(mp4|webm)(\?|$)/i.test(cur) ? "استبدال الفيديو" : "رفع فيديو من الجهاز") +
-        '<input type="file" accept="video/mp4,video/webm" hidden></label><span class="vup-note muted small">MP4 أو WebM، حتى 20 ميجا (الأفضل أقل من 15 ميجا، 720p، من 15 لـ 30 ثانية).</span></div>' +
+        '<input type="file" accept="video/mp4,video/webm" hidden></label><span class="vup-note muted small">MP4 أو WebM، حتى 20 ميجا. الأفضل أقل من 8 ميجا (720p، من 15 لـ 30 ثانية) عشان يفتح بسرعة.</span></div>' +
         '<div class="vbar" hidden><i></i></div>';
       var inp = $("input[type=file]", box), bar = $(".vbar", box), fill = $(".vbar i", box), note = $(".vup-note", box);
       inp.onchange = function () {
         var f = inp.files[0];
         inp.value = "";
         if (!f) return;
-        if (!/^video\/(mp4|webm)$/.test(f.type) && !/\.(mp4|webm)$/i.test(f.name)) { toast("اختار ملف MP4 أو WebM.", true); return; }
+        if (!/^video\/(mp4|webm)$/.test(f.type) && !/\.(mp4|webm)$/i.test(f.name)) { toast("اختار ملف MP4 أو WebM. فيديو الآيفون (.MOV) لازم يتحوّل MP4 الأول.", true); return; }
         if (f.size > VMAX) { toast("الفيديو " + Math.round(f.size / 1048576) + " ميجا، وأقصى حجم 20 ميجا. صغّره الأول (720p).", true); return; }
         bar.hidden = false; fill.style.width = "2%"; note.textContent = "جاري رفع الفيديو... متقفلش الصفحة.";
         box.classList.add("busy");
@@ -449,7 +472,7 @@
   function productBody(d) {
     return '<div class="card"><h2>الأساسيات</h2><div class="grid2">' + tf("القسم", "cat", { options: catOptions(false) }) + "<div></div></div>" +
       bi("اسم المنتج", "ar", "en") + bi("وصف قصير", "dAr", "dEn", { area: true, rows: 2, hint: "جملة أو اتنين بتظهر على كارت المنتج." }) +
-      chk("يظهر في الصفحة الرئيسية", "featured") + "</div>" +
+      chk("يظهر في شريط المنتجات في الصفحة الرئيسية", "featured") + '<small class="muted">لو اخترت أقل من 4 منتجات، الموقع بيكمّل الشريط بمنتجات تانية.</small>' + "</div>" +
       '<div class="card"><h2>الصور</h2><p class="muted">أول صورة هي الرئيسية. الصور بتتضغط تلقائياً قبل الرفع.</p>' + imgList("images", 12) + "</div>" +
       '<div class="card"><h2>تفاصيل المنتج</h2>' + bi("وصف تفصيلي", "detAr", "detEn", { area: true, rows: 5, hint: "كل سطر جديد بيبقى فقرة." }) + "</div>" +
       '<div class="card"><h2>مواصفات إضافية</h2><p class="muted">بتظهر في جدول المواصفات (أبعاد، سعة، قدرة، خامة...).</p>' +
@@ -463,9 +486,11 @@
     var draft = existing ? clone(existing) : { id: "", cat: content.categories[0].id, ar: "", en: "", dAr: "", dEn: "", detAr: "", detEn: "", featured: false, images: [], specs: [] };
     editor(existing ? "تعديل: " + (existing.ar || existing.en) : "منتج جديد", draft, productBody, function (d) {
       if (!d.ar.trim() && !d.en.trim()) { toast("اكتب اسم المنتج", true); return false; }
-      if (existing) content.products = content.products.map(function (x) { return x.id === id ? d : x; });
-      else { d.id = slug(d.en) || rid("product"); content.products.push(d); }
-      return save().then(function (ok) { if (ok) paintPanel(); return ok; });
+      if ((!d.en.trim() || !d.ar.trim()) && !confirm("اسم المنتج " + (d.en.trim() ? "بالعربي" : "بالإنجليزي") + " فاضي، فهيظهر باللغة التانية في النسخة دي من الموقع. تحفظ كده؟")) return false;
+      var snap = clone(content);
+      if (existing) content.products = content.products.map(function (x) { return x.id === id ? clone(d) : x; });
+      else { d.id = slug(d.en) || rid("product"); content.products.push(clone(d)); }
+      return saveOrRevert(snap).then(function (ok) { if (ok) paintPanel(); return ok; });
     });
   }
 
@@ -503,11 +528,13 @@
     var draft = existing ? clone(existing) : { id: "", type: "restaurant", ar: "", en: "", items: { ar: "", en: "" }, detAr: "", detEn: "", video: "", images: [] };
     editor(existing ? "تعديل: " + (existing.ar || existing.en) : "مشروع جديد", draft, projectBody, function (d) {
       if (!d.ar.trim() && !d.en.trim()) { toast("اكتب اسم المشروع", true); return false; }
+      if ((!d.en.trim() || !d.ar.trim()) && !confirm("اسم المشروع " + (d.en.trim() ? "بالعربي" : "بالإنجليزي") + " فاضي، فهيظهر باللغة التانية في النسخة دي من الموقع. تحفظ كده؟")) return false;
       d.video = (d.video || "").trim();
       if (!videoOk(d.video)) { toast("رابط الفيديو لازم يبدأ بـ https", true); return false; }
-      if (existing) content.projects = content.projects.map(function (x) { return x.id === id ? d : x; });
-      else { d.id = slug(d.en) || rid("project"); content.projects.push(d); }
-      return save().then(function (ok) { if (ok) paintPanel(); return ok; });
+      var snap = clone(content);
+      if (existing) content.projects = content.projects.map(function (x) { return x.id === id ? clone(d) : x; });
+      else { d.id = slug(d.en) || rid("project"); content.projects.push(clone(d)); }
+      return saveOrRevert(snap).then(function (ok) { if (ok) paintPanel(); return ok; });
     });
   }
 
@@ -518,6 +545,13 @@
     root.appendChild(box);
     paintInto(box, content, html() + '<div class="savebar' + (dirty ? " dirty" : "") + '" id="savebar"><span class="state"></span><button class="btn primary" id="save-btn" type="button">حفظ التغييرات</button></div>');
     $("#save-btn").onclick = function () { var b = this; b.disabled = true; save().then(function () { b.disabled = false; paintPanel(); }); };
+    if (me && me.role !== "owner") {
+      box.querySelectorAll('[data-k="site.whatsapp"],[data-k="site.email"],[data-k="site.ga"],[data-k="site.pixel"],[data-k="site.formEndpoint"]').forEach(function (el) {
+        el.disabled = true;
+        var l = el.closest("label");
+        if (l) l.insertAdjacentHTML("beforeend", '<small class="muted">المالك بس يقدر يغيّر ده.</small>');
+      });
+    }
     return box;
   }
   var panelWire = null;

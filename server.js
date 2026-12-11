@@ -69,7 +69,11 @@ function setPassword(pw) {
 function adminConfigured() { return !!process.env.ADMIN_PASSWORD || (!ON_VERCEL && fs.existsSync(ADMIN_FILE)); }
 function checkPassword(pw) {
   if (typeof pw !== "string" || !pw) return false;
-  if (process.env.ADMIN_PASSWORD) return safeEqual(pw, process.env.ADMIN_PASSWORD);
+  if (process.env.ADMIN_PASSWORD) {
+    hashPassword(pw, "0".repeat(32)); // same work as a stored-user login, so timing does not reveal the owner's username
+    const h = (x) => crypto.createHash("sha256").update(String(x)).digest();
+    return crypto.timingSafeEqual(h(pw), h(process.env.ADMIN_PASSWORD));
+  }
   if (ON_VERCEL) return false;
   try {
     const a = JSON.parse(fs.readFileSync(ADMIN_FILE, "utf8"));
@@ -92,7 +96,14 @@ const OWNER_NAME = String(process.env.ADMIN_USERNAME || "admin").trim().toLowerC
 const USERS_FILE = path.join(DATA, "users.json");
 const USERS_KEY = "unisteel:users";
 const DUMMY_REC = { salt: "0".repeat(32), hash: "0".repeat(128) };
-const USERNAME_RE = /^[a-z0-9._-]{3,30}$/;
+const USERNAME_RE = /^(?!(?:constructor|prototype|__proto__|tostring|valueof|hasownproperty|isprototypeof|tolocalestring)$)[a-z0-9._-]{3,30}$/;
+function own(map, k) { return Object.prototype.hasOwnProperty.call(map, k) ? map[k] : null; }
+// the owner's session is tied to the current owner password: changing ADMIN_PASSWORD (or the local password) ends old sessions
+function ownerV() {
+  let basis = process.env.ADMIN_PASSWORD || "";
+  if (!basis && !ON_VERCEL) { try { basis = JSON.parse(fs.readFileSync(ADMIN_FILE, "utf8")).hash || ""; } catch (e) { /* not set yet */ } }
+  return "o" + crypto.createHash("sha256").update("unisteel-owner|" + basis).digest("hex").slice(0, 15);
+}
 
 function sign(v) { return crypto.createHmac("sha256", SECRET).update(v).digest("hex"); }
 // the session cookie carries the username and a fingerprint of the password hash, so a password reset or a deleted user ends the session
@@ -128,9 +139,9 @@ async function getSession(req) {
   const d = readToken(req);
   if (!d) return null;
   if (d.u === OWNER_NAME) {
-    return d.v === "owner" && adminConfigured() ? { username: OWNER_NAME, name: "المالك", role: "owner", builtin: true } : null;
+    return d.v === ownerV() && adminConfigured() ? { username: OWNER_NAME, name: "المالك", role: "owner", builtin: true } : null;
   }
-  const rec = (await loadUsers())[d.u];
+  const rec = own(await loadUsers(), d.u);
   if (!rec || fingerprint(rec) !== d.v) return null;
   return { username: rec.username, name: rec.name, role: rec.role, builtin: false };
 }
@@ -169,8 +180,8 @@ String(process.env.ADMIN_USERS || "").split(",").map((x) => x.trim()).filter(Boo
   if (parts.length >= 2 && /^(owner|editor)$/.test(parts[parts.length - 1])) role = parts.pop();
   const pw = parts.join(":");
   if (!USERNAME_RE.test(username) || username === OWNER_NAME || pw.length < 8) { console.error("ADMIN_USERS: skipped an invalid entry (" + username + ")"); return; }
-  const rec = newRec(username, username, role, pw);
-  rec.env = true;
+  const salt = crypto.createHash("sha256").update("unisteel-env-user|" + username).digest("hex").slice(0, 32);
+  const rec = { username, name: username, role, salt, hash: hashPassword(pw, salt), createdAt: "", env: true };
   ENV_USERS[username] = rec;
 });
 let usersCache = { at: 0, v: null };
@@ -183,17 +194,18 @@ async function loadUsers(force) {
   } else if (!ON_VERCEL) {
     try { u = JSON.parse(fs.readFileSync(USERS_FILE, "utf8")) || {}; } catch (e) { /* no users yet */ }
   }
-  u = Object.assign({}, u, ENV_USERS);
+  u = Object.assign(Object.create(null), u && typeof u === "object" ? u : {}, ENV_USERS);
+  Object.keys(u).forEach((k) => { if (!USERNAME_RE.test(k) || !u[k] || typeof u[k].hash !== "string") delete u[k]; }); // drop broken rows
   usersCache = { at: Date.now(), v: u };
   return u;
 }
 async function saveUsers(all) {
-  const u = {};
+  const u = Object.create(null);
   Object.keys(all).forEach((k) => { if (!all[k].env) u[k] = all[k]; }); // env users are never written to storage
   if (USE_REDIS) await redisCall(["SET", USERS_KEY, JSON.stringify(u)]);
   else if (!ON_VERCEL) { const tmp = USERS_FILE + ".tmp"; fs.writeFileSync(tmp, JSON.stringify(u, null, 2)); fs.renameSync(tmp, USERS_FILE); }
   else throw storageError("storage_not_configured");
-  usersCache = { at: Date.now(), v: Object.assign({}, u, ENV_USERS) };
+  usersCache = { at: Date.now(), v: Object.assign(Object.create(null), u, ENV_USERS) };
 }
 function publicUser(u) { return { username: u.username, name: u.name, role: u.role, createdAt: u.createdAt, env: !!u.env }; }
 
@@ -414,23 +426,34 @@ async function ghEnsureBranch() {
   if (!mk.ok && mk.status !== 422) throw ghError(mk); // 422: someone created it a moment ago
   ghBranchReady = true;
 }
-async function ghGet(filePath) {
+async function ghGet(filePath, metaOnly) {
   const r = await ghFetch("GET", "/repos/" + GITHUB_REPO + "/contents/" + filePath + "?ref=" + encodeURIComponent(GITHUB_BRANCH));
   if (r.status === 404) return null; // no file yet (or no branch yet)
   if (!r.ok) throw ghError(r);
-  return { sha: r.json.sha, buf: Buffer.from(r.json.content || "", "base64") };
+  if (metaOnly) return { sha: r.json.sha, buf: null };
+  let content = r.json.content || "";
+  if (!content && r.json.size > 0) { // files over 1 MB: the contents API sends only the metadata
+    const b = await ghFetch("GET", "/repos/" + GITHUB_REPO + "/git/blobs/" + r.json.sha);
+    if (!b.ok) throw ghError(b);
+    content = b.json.content || "";
+  }
+  return { sha: r.json.sha, buf: Buffer.from(content, "base64") };
 }
-async function ghPut(filePath, buf, message) {
+// baseSha: the version the editor started from. If the file changed since (another tab or another admin saved),
+// refuse with "conflict" instead of silently overwriting their work.
+async function ghPut(filePath, buf, message, baseSha) {
   await ghEnsureBranch();
   for (let attempt = 0; attempt < 3; attempt++) {
-    const cur = await ghGet(filePath);
     const body = { message, content: buf.toString("base64"), branch: GITHUB_BRANCH };
-    if (cur) body.sha = cur.sha;
+    if (baseSha) body.sha = baseSha;
+    else { const cur = await ghGet(filePath, true); if (cur) body.sha = cur.sha; }
     const r = await ghFetch("PUT", "/repos/" + GITHUB_REPO + "/contents/" + filePath, body);
     if (r.ok) return r.json;
-    if (r.status !== 409 && r.status !== 422) throw ghError(r); // 409/422: the file changed meanwhile, read it again and retry
+    if (r.status !== 409 && r.status !== 422) throw ghError(r);
+    if (baseSha) { const e = new Error("github: content changed since it was loaded"); e.code = "conflict"; throw e; }
+    await new Promise((ok) => setTimeout(ok, 300 + Math.random() * 500)); // a new file raced with another write: read again and retry
   }
-  throw new Error("github: too many conflicts");
+  const e = new Error("github: too many conflicts"); e.code = "github_failed"; throw e;
 }
 
 function readFileContent() {
@@ -461,13 +484,16 @@ function writeFileContent(c) {
   fs.renameSync(tmp, CONTENT_FILE);
 }
 
-async function readContent() {
+async function readContent(withVersion) {
   if (USE_GITHUB) {
     const f = await ghGet("content.json");
-    if (!f) return seedContent(); // nothing saved yet: built-in defaults (written to GitHub on the first admin save)
-    try { return normalize(JSON.parse(f.buf.toString("utf8"))); }
-    catch (e) { console.error("content.json in GitHub is corrupt, using defaults:", e.message); return seedContent(); }
+    if (!f) return withVersion ? { c: seedContent(), v: "" } : seedContent(); // nothing saved yet: built-in defaults (written to GitHub on the first admin save)
+    let c;
+    try { c = normalize(JSON.parse(f.buf.toString("utf8"))); }
+    catch (e) { console.error("content.json in GitHub cannot be read:", e.message); const err = new Error("content unreadable"); err.code = "github_failed"; throw err; }
+    return withVersion ? { c, v: f.sha } : c;
   }
+  if (withVersion) return { c: await readContent(), v: "" };
   if (USE_REDIS) {
     const raw = await redisCall(["GET", CONTENT_KEY]);
     if (!raw) return seedContent(); // nothing saved yet: show the built-in defaults (not written until the first admin save)
@@ -477,10 +503,10 @@ async function readContent() {
   if (!ON_VERCEL) return readFileContent();
   return seedContent(); // Vercel without Redis: read-only defaults
 }
-async function writeContent(c, who) {
+async function writeContent(c, who, baseSha) {
   if (USE_GITHUB) {
-    await ghPut("content.json", Buffer.from(JSON.stringify(c, null, 2)), "Update site content" + (who ? " (" + who + ")" : ""));
-    return;
+    const r = await ghPut("content.json", Buffer.from(JSON.stringify(c)), "Update site content" + (who ? " (" + who + ")" : ""), baseSha);
+    return (r && r.content && r.content.sha) || "";
   }
   if (USE_REDIS) {
     const old = await redisCall(["GET", CONTENT_KEY]);
@@ -549,7 +575,8 @@ app.get("/api/content", wrap(async (req, res) => {
 }));
 // Admin always reads the live copy (never cached), so it can't save over a newer edit with an old one.
 app.get("/api/admin/content", requireAuth, wrap(async (req, res) => {
-  res.json(await readContent());
+  const r = await readContent(true);
+  res.json(Object.assign({}, r.c, { _v: r.v }));
 }));
 
 app.post("/api/login", wrap(async (req, res) => {
@@ -561,9 +588,9 @@ app.post("/api/login", wrap(async (req, res) => {
   let user = null;
   if (username === OWNER_NAME) {
     if (!adminConfigured()) return res.status(503).json({ error: "admin_not_configured" });
-    if (checkPassword(password)) user = { username: OWNER_NAME, v: "owner" };
+    if (checkPassword(password)) user = { username: OWNER_NAME, v: ownerV() };
   } else {
-    const rec = (await loadUsers())[username];
+    const rec = USERNAME_RE.test(username) ? own(await loadUsers(), username) : null;
     if (verifyRec(password, rec || DUMMY_REC) && rec) user = { username: rec.username, v: fingerprint(rec) };
   }
   if (!user) {
@@ -601,13 +628,22 @@ app.put("/api/content", requireAuth, wrap(async (req, res) => {
   }
   let c;
   try { c = normalize(b); } catch (e) { console.error(e); return res.status(400).json({ error: "invalid_content" }); }
-  try { await writeContent(c, req.user.username); }
-  catch (e) {
+  const base = typeof b._v === "string" && /^[0-9a-f]{40}$/.test(b._v) ? b._v : "";
+  let v = "";
+  try {
+    if (req.user.role !== "owner") {
+      // editors cannot redirect customer enquiries or tracking: these settings stay as the owner set them
+      const cur = await readContent();
+      ["whatsapp", "formEndpoint", "ga", "pixel", "email"].forEach((k) => { c.site[k] = cur.site[k]; });
+    }
+    v = await writeContent(c, req.user.username, base);
+  } catch (e) {
+    if (e.code === "conflict") return res.status(409).json({ error: "conflict" });
     console.error(e);
     return res.status(e.code === "storage_not_configured" ? 503 : /^github_/.test(e.code || "") ? 502 : 500).json({ error: e.code || "write_failed" });
   }
   cache = { at: Date.now(), value: c };
-  res.json({ ok: true, content: c });
+  res.json({ ok: true, content: Object.assign({}, c, { _v: v || "" }) });
 }));
 
 app.post("/api/password", requireAuth, wrap(async (req, res) => {
@@ -621,13 +657,13 @@ app.post("/api/password", requireAuth, wrap(async (req, res) => {
     // a password change must end every other session: new signing key, and keep this browser logged in
     SECRET = crypto.randomBytes(32).toString("hex");
     fs.writeFileSync(SECRET_FILE, SECRET);
-    res.setHeader("Set-Cookie", cookieHeader(makeToken({ username: OWNER_NAME, v: "owner" }), SESSION_MS / 1000, req));
+    res.setHeader("Set-Cookie", cookieHeader(makeToken({ username: OWNER_NAME, v: ownerV() }), SESSION_MS / 1000, req));
     const f = path.join(DATA, "FIRST-ADMIN-PASSWORD.txt");
     if (fs.existsSync(f)) fs.unlinkSync(f);
     return res.json({ ok: true });
   }
   const users = await loadUsers(true);
-  const rec = users[req.user.username];
+  const rec = own(users, req.user.username);
   if (rec && rec.env) return res.status(400).json({ error: "password_set_by_env" });
   if (!rec || !verifyRec(current, rec)) return res.status(403).json({ error: "bad_password" });
   if (typeof next !== "string" || next.length < 8) return res.status(400).json({ error: "too_short" });
@@ -651,7 +687,7 @@ app.post("/api/users", requireAuth, requireOwner, wrap(async (req, res) => {
   if (!USERNAME_RE.test(username)) return res.status(400).json({ error: "bad_username" });
   if (typeof b.password !== "string" || b.password.length < 8) return res.status(400).json({ error: "too_short" });
   const users = await loadUsers(true);
-  if (username === OWNER_NAME || users[username]) return res.status(409).json({ error: "exists" });
+  if (username === OWNER_NAME || own(users, username)) return res.status(409).json({ error: "exists" });
   if (Object.keys(users).length >= 30) return res.status(400).json({ error: "too_many_users" });
   users[username] = newRec(username, s(b.name, 60) || username, b.role === "owner" ? "owner" : "editor", b.password);
   await saveUsers(users);
@@ -662,7 +698,7 @@ app.put("/api/users/:username", requireAuth, requireOwner, wrap(async (req, res)
   const username = s(req.params.username, 30).toLowerCase();
   const b = obj(req.body);
   const users = await loadUsers(true);
-  const rec = users[username];
+  const rec = USERNAME_RE.test(username) ? own(users, username) : null;
   if (!rec) return res.status(404).json({ error: "not_found" });
   if (rec.env) return res.status(409).json({ error: "managed_by_env" });
   if (username === req.user.username && b.role && b.role !== rec.role) return res.status(400).json({ error: "cannot_change_self" });
@@ -680,7 +716,7 @@ app.delete("/api/users/:username", requireAuth, requireOwner, wrap(async (req, r
   const username = s(req.params.username, 30).toLowerCase();
   if (username === req.user.username) return res.status(400).json({ error: "cannot_delete_self" });
   const users = await loadUsers(true);
-  if (!users[username]) return res.status(404).json({ error: "not_found" });
+  if (!USERNAME_RE.test(username) || !own(users, username)) return res.status(404).json({ error: "not_found" });
   if (users[username].env) return res.status(409).json({ error: "managed_by_env" });
   delete users[username];
   await saveUsers(users);
@@ -742,6 +778,7 @@ app.post("/api/video/chunk", requireAuth, (req, res) => {
         return res.json({ ref: r.json.sha });
       }
       fs.mkdirSync(VIDEO_TMP, { recursive: true });
+      if (i === 0) fs.readdirSync(VIDEO_TMP).forEach((f) => { try { const p = path.join(VIDEO_TMP, f); if (Date.now() - fs.statSync(p).mtimeMs > 864e5) fs.unlinkSync(p); } catch (e) { /* ignore */ } });
       fs.writeFileSync(path.join(VIDEO_TMP, id + "-" + i), req.file.buffer);
       res.json({ ref: String(i) });
     } catch (e) { console.error(e); res.status(storageStatus(e)).json({ error: e.code || "write_failed" }); }
@@ -760,6 +797,7 @@ app.post("/api/video/finish", requireAuth, wrap(async (req, res) => {
       if (USE_GITHUB) {
         if (!/^[0-9a-f]{40}$/.test(refs[k])) return res.status(400).json({ error: "bad_request" });
         const r = await ghFetch("GET", "/repos/" + GITHUB_REPO + "/git/blobs/" + refs[k]);
+        if (r.status === 404 || r.status === 422) return res.status(400).json({ error: "upload_incomplete" });
         if (!r.ok) throw ghError(r);
         b = Buffer.from(r.json.content || "", "base64");
       } else {
