@@ -68,6 +68,7 @@ const STR = {
     "projects.sub": "أماكن جهزناها بالكامل، من مطاعم وكافيهات لفنادق ومطابخ مركزية.",
     "projects.note": "النماذج المعروضة توضيحية لحد ما تتضاف صور المشاريع الفعلية.",
     "projects.items": "الأجهزة المركّبة:",
+    "pj.prev": "السابق", "pj.next": "التالي", "pj.photos": "صور", "pj.videos": "فيديو", "pj.related": "مشاريع أخرى", "pj.notfound": "المشروع غير موجود.", "pj.back": "رجوع للمشاريع", "pj.zoom": "تكبير الصورة", "pj.play": "تشغيل الفيديو", "pj.about": "عن المشروع",
 
     "about.title": "من نحن",
     "about.sub": "UNI STEEL مصنع مصري لتصنيع وتجهيز المطابخ التجارية.",
@@ -146,6 +147,7 @@ const STR = {
     "meta.solutions": "التجهيز المتكامل للمطابخ التجارية من UNI STEEL: معاينة وتصميم وتصنيع وتركيب وتسليم جاهز للتشغيل.",
     "meta.projects": "مشاريع UNI STEEL في المطاعم والفنادق والكافيهات والمطابخ المركزية وشركات الكاترينج.",
     "meta.about": "تعرّف على UNI STEEL ومصنعنا في القليوبية، وفريقنا اللي بيصنّع المطابخ التجارية بالمقاس.",
+    "meta.project": "صور وفيديوهات من مشروع نفّذته UNI STEEL، واطلب عرض سعر لمطبخك.",
     "meta.contact": "تواصل مع UNI STEEL واطلب معاينة أو عرض سعر لمطبخك التجاري على واتساب أو بالتليفون.",
     "wa.general": "أهلاً، عايز أطلب عرض سعر أو معاينة من UNI STEEL.",
     "wa.product": "أهلاً، عايز عرض سعر لـ: ",
@@ -222,6 +224,7 @@ const STR = {
     "projects.sub": "Venues we have fully equipped, from restaurants and cafés to hotels and central kitchens.",
     "projects.note": "Samples shown are illustrative until real project photos are added.",
     "projects.items": "Installed equipment:",
+    "pj.prev": "Previous", "pj.next": "Next", "pj.photos": "photos", "pj.videos": "video", "pj.related": "More projects", "pj.notfound": "Project not found.", "pj.back": "Back to projects", "pj.zoom": "Enlarge photo", "pj.play": "Play video", "pj.about": "About the project",
 
     "about.title": "About us",
     "about.sub": "UNI STEEL is an Egyptian manufacturer and supplier of commercial kitchens.",
@@ -300,6 +303,7 @@ const STR = {
     "meta.solutions": "Turnkey commercial kitchen fit-out by UNI STEEL: survey, design, manufacturing, installation and handover.",
     "meta.projects": "UNI STEEL projects for restaurants, hotels, cafés, central kitchens and catering companies.",
     "meta.about": "Meet UNI STEEL, our factory in Qalyubia and the team that builds commercial kitchens to size.",
+    "meta.project": "Photos and videos from a UNI STEEL project. Ask for a quote for your kitchen.",
     "meta.contact": "Contact UNI STEEL for a site survey or a quote for your commercial kitchen, on WhatsApp or by phone.",
     "wa.general": "Hello, I would like a quote or a site visit from UNI STEEL.",
     "wa.product": "Hello, I would like a quote for: ",

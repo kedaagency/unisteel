@@ -113,7 +113,11 @@
     if (modalReturn && modalReturn.focus && document.contains(modalReturn)) modalReturn.focus();
     modalReturn = null;
   }
-  function videoHtml(url) {
+  function videoHtml(url, quiet) {
+    var h = videoHtmlRaw(url);
+    return quiet ? h.replace(/autoplay=(?:1|true)/g, "autoplay=0").replace(" controls autoplay playsinline>", " controls playsinline preload=\"metadata\">") : h;
+  }
+  function videoHtmlRaw(url) {
     var yt = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([\w-]{6,})/);
     if (yt) return '<div class="video"><iframe src="https://www.youtube.com/embed/' + yt[1] + '?autoplay=1" allow="autoplay; encrypted-media; fullscreen" allowfullscreen title="Video"></iframe></div>';
     if (/^https:\/\/((www|m|web)\.)?facebook\.com\/(reel\/|watch|[^\/?#]+\/videos\/)|^https:\/\/fb\.watch\//.test(url)) {
@@ -217,26 +221,47 @@
       '</p><span class="cat-more">' + t("common.details") + " ›</span></div></a>";
   }
 
+  function projectMedia(p) {
+    var vids = (p.videos || []).slice();
+    if (p.video && vids.indexOf(p.video) < 0) vids.unshift(p.video);
+    return { images: (p.images || []).filter(Boolean), videos: vids.filter(Boolean) };
+  }
   function projectCard(p) {
     var type = byId(PROJECT_TYPES, p.type) || { ar: "", en: "" };
-    return '<article class="project-card" data-project="' + esc(p.id) + '" tabindex="0" role="button">' + ph("ph.project", "", (p.images && p.images[0]) || venueImg(p.type)) +
+    var m = projectMedia(p);
+    var badge = (m.images.length > 1 || m.videos.length)
+      ? '<span class="media-badge">' + (m.images.length > 1 ? m.images.length + " " + t("pj.photos") : "") +
+        (m.images.length > 1 && m.videos.length ? " · " : "") + (m.videos.length ? "▶ " + m.videos.length : "") + "</span>" : "";
+    return '<a class="project-card" href="project.html?id=' + encodeURIComponent(p.id) + '">' + ph("ph.project", "", m.images[0] || venueImg(p.type)) + badge +
       '<div class="cat-body"><span class="tag">' + name(type) + "</span><h3>" + name(p) + "</h3>" +
-      "<p><strong>" + t("projects.items") + "</strong> " + esc(rawName(p.items || {})) + "</p></div></article>";
+      (rawName(p.items || {}) ? "<p><strong>" + t("projects.items") + "</strong> " + esc(rawName(p.items || {})) + "</p>" : "") + "</div></a>";
   }
 
-  function openProject(id) {
-    var p = byId(PROJECTS, id);
-    if (!p) return;
-    var type = byId(PROJECT_TYPES, p.type) || { ar: "", en: "" };
-    var html = '<span class="tag">' + name(type) + "</span><h2>" + name(p) + "</h2>" +
-      "<p><strong>" + t("projects.items") + "</strong> " + esc(rawName(p.items || {})) + "</p>" +
-      '<div class="prose">' + paragraphs(rawDet(p)) + "</div>";
-    if (p.video) html += videoHtml(p.video);
-    if (p.images && p.images.length) {
-      html += '<div class="modal-gallery">' + p.images.map(function (u) { return '<img src="' + esc(u) + '" alt="" loading="lazy">'; }).join("") + "</div>";
-    }
-    html += '<p style="margin-top:18px"><a class="btn btn-primary" href="contact.html">' + t("cta.quote") + "</a></p>";
-    openModal(html);
+  /* ---------- project page: one big viewer for photos and videos, with thumbnails ---------- */
+  var pj = { items: [], i: 0, id: "" };
+  function ytId(u) { var m = String(u).match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([\w-]{6,})/); return m ? m[1] : ""; }
+  function pjThumb(it, i) {
+    var inner;
+    if (it.t === "img") inner = '<img src="' + esc(thumb(it.u)) + '" alt="" loading="lazy">';
+    else if (/\.(mp4|webm)(\?|$)/i.test(it.u)) inner = '<video src="' + esc(it.u) + '#t=0.6" preload="metadata" muted playsinline tabindex="-1"></video><i class="pl"></i>';
+    else if (ytId(it.u)) inner = '<img src="https://i.ytimg.com/vi/' + ytId(it.u) + '/hqdefault.jpg" alt="" loading="lazy"><i class="pl"></i>';
+    else inner = '<i class="pl"></i>';
+    return '<button type="button" class="pj-thumb' + (i === pj.i ? " active" : "") + '" data-pj="' + i + '" aria-label="' + (it.t === "img" ? (i + 1) : t("pj.play")) + '">' + inner + "</button>";
+  }
+  function pjShow(i, play) {
+    var st = $("#pj-stage");
+    if (!st || !pj.items.length) return;
+    pj.i = (i + pj.items.length) % pj.items.length;
+    var it = pj.items[pj.i];
+    var body = it.t === "img"
+      ? '<img src="' + esc(it.u) + '" alt="' + esc(pj.title) + '" data-zoom="1">'
+      : videoHtml(it.u, !play);
+    st.querySelector(".pj-view").innerHTML = body;
+    var c = st.querySelector(".pj-count");
+    if (c) c.textContent = (pj.i + 1) + " / " + pj.items.length;
+    document.querySelectorAll(".pj-thumb").forEach(function (b) { b.classList.toggle("active", +b.dataset.pj === pj.i); });
+    var act = $(".pj-thumb.active");
+    if (act && act.scrollIntoView && act.parentElement.scrollWidth > act.parentElement.clientWidth) act.scrollIntoView({ block: "nearest", inline: "center" });
   }
 
   function stepsHtml(long) {
@@ -476,6 +501,42 @@
       if (crumb) crumb.innerHTML = name(p);
     },
 
+    project: function () {
+      var root = $("#project-root");
+      var p = byId(PROJECTS, params.get("id"));
+      if (!p) {
+        root.innerHTML = '<p class="empty">' + t("pj.notfound") + '</p><a class="btn btn-ghost" href="projects.html">' + t("pj.back") + "</a>";
+        return;
+      }
+      var type = byId(PROJECT_TYPES, p.type) || { ar: "", en: "" };
+      document.title = rawName(p) + " | UNI STEEL";
+      var md = projectMedia(p);
+      var items = md.images.map(function (u) { return { t: "img", u: u }; }).concat(md.videos.map(function (u) { return { t: "vid", u: u }; }));
+      if (!items.length) { var fb = venueImg(p.type); if (fb) items = [{ t: "img", u: fb }]; }
+      if (pj.id !== p.id) { pj.i = 0; pj.id = p.id; }
+      pj.items = items; pj.title = rawName(p);
+      if (pj.i >= items.length) pj.i = 0;
+      var det = rawDet(p), its = rawName(p.items || {});
+      var stage = items.length
+        ? '<div class="pj-stage" id="pj-stage"><div class="pj-view"></div>' +
+          (items.length > 1 ? '<button type="button" class="pj-nav pj-prev" data-d="prev" aria-label="' + t("pj.prev") + '"></button><button type="button" class="pj-nav pj-next" data-d="next" aria-label="' + t("pj.next") + '"></button><span class="pj-count"></span>' : "") + "</div>" +
+          (items.length > 1 ? '<div class="pj-thumbs">' + items.map(pjThumb).join("") + "</div>" : "")
+        : ph("ph.project", "main");
+      var related = PROJECTS.filter(function (x) { return x.id !== p.id; });
+      related.sort(function (x, y) { return (y.type === p.type) - (x.type === p.type); });
+      related = related.slice(0, 3);
+      root.innerHTML = '<div class="pj-grid"><div class="pj-media">' + stage + "</div>" +
+        '<div class="pj-info"><span class="tag">' + name(type) + "</span><h1>" + name(p) + "</h1>" +
+        (its ? '<p class="desc"><strong>' + t("projects.items") + "</strong> " + esc(its) + "</p>" : "") +
+        (det ? '<div class="prose">' + paragraphs(det) + "</div>" : "") +
+        '<div class="product-cta"><a class="btn btn-primary" href="contact.html">' + t("cta.quote") + "</a>" +
+        '<a class="btn btn-ghost" target="_blank" rel="noopener" href="' + waLink(t("wa.general")) + '">' + t("common.wa") + "</a></div></div></div>" +
+        (related.length ? '<h2 style="margin:56px 0 20px;font-size:1.4rem">' + t("pj.related") + '</h2><div class="grid grid-3">' + related.map(projectCard).join("") + "</div>" : "");
+      var crumb = $("#crumb-name");
+      if (crumb) crumb.innerHTML = name(p);
+      if (items.length) pjShow(pj.i);
+    },
+
     solutions: function () {
       $("#sol-steps").innerHTML = stepsHtml(true);
       $("#sol-venues").innerHTML = venuesHtml();
@@ -622,16 +683,24 @@
       document.querySelectorAll(".thumb-btn").forEach(function (b) { b.classList.toggle("active", b === th); });
       return;
     }
+    var pt = e.target.closest(".pj-thumb");
+    if (pt) { pjShow(+pt.dataset.pj, true); return; }
+    var pn = e.target.closest(".pj-nav");
+    if (pn) { pjShow(pj.i + (pn.dataset.d === "next" ? 1 : -1)); return; }
+    var zm = e.target.closest("[data-zoom]");
+    if (zm) { openModal('<img class="lb" src="' + esc(zm.getAttribute("src")) + '" alt="">'); return; }
     var vid = e.target.closest("[data-video]");
     if (vid) { openModal(videoHtml(vid.dataset.video)); return; }
-    var pr = e.target.closest("[data-project]");
-    if (pr) { openProject(pr.dataset.project); return; }
     if (e.target.closest(".modal-close") || e.target.id === "modal") closeModal();
     if (!e.target.closest(".site-header")) closeMenu();
   });
 
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape") { closeModal(); closeMenu(); }
+    if (page === "project" && !$("#modal") && (e.key === "ArrowLeft" || e.key === "ArrowRight") && pj.items.length > 1) {
+      var fwd = (e.key === "ArrowRight") === (document.documentElement.dir !== "rtl");
+      pjShow(pj.i + (fwd ? 1 : -1));
+    }
     var m = $("#modal");
     if (m && e.key === "Tab") {
       var f = m.querySelectorAll('button, a[href], iframe, video[controls], [tabindex]:not([tabindex="-1"])');
@@ -641,10 +710,19 @@
         else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
       }
     }
-    if ((e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches("[data-project]")) {
-      e.preventDefault(); openProject(e.target.dataset.project);
-    }
   });
+
+  (function () {
+    var x0 = null;
+    document.addEventListener("touchstart", function (e) { x0 = e.target.closest && e.target.closest(".pj-stage") && !e.target.closest("video, iframe") ? e.touches[0].clientX : null; }, { passive: true });
+    document.addEventListener("touchend", function (e) {
+      if (x0 === null || !e.changedTouches[0]) return;
+      var dx = e.changedTouches[0].clientX - x0; x0 = null;
+      if (Math.abs(dx) < 50) return;
+      var rtl = document.documentElement.dir === "rtl";
+      pjShow(pj.i + ((dx < 0) === !rtl ? 1 : -1));
+    }, { passive: true });
+  })();
 
   document.addEventListener("submit", function (e) {
     if (e.target.id !== "quote-form") return;

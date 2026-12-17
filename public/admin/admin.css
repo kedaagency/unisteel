@@ -2,8 +2,8 @@
   --orange: #f26b1d; --orange-dark: #d9560c; --ink: #1b1b1b; --steel: #66707a;
   --line: #e4e0d8; --bg: #f5f3ef; --frame: #ebe8e1; --peach: #fbe4d5; --red: #c0362c; --card: #fff;
   --top: 60px; --side: 252px;
-  --head: "Syne", "Rubik", system-ui, sans-serif;
-  --body: "IBM Plex Sans Arabic", "Rubik", system-ui, sans-serif;
+  --head: "Syne", "IBM Plex Sans Arabic", system-ui, sans-serif;
+  --body: "IBM Plex Sans Arabic", system-ui, sans-serif;
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html { -webkit-text-size-adjust: 100%; }

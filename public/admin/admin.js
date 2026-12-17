@@ -516,21 +516,27 @@
       }
     };
   }
-  function projectBody() {
+  function projectBody(d) {
     return '<div class="card"><h2>الأساسيات</h2><div class="grid2">' + tf("نوع المكان", "type", { options: PROJECT_TYPES }) + "<div></div></div>" +
       bi("اسم المشروع", "ar", "en") + bi("الأجهزة المركّبة", "items.ar", "items.en", { hint: "مثال: بوتجازات، قلايات، ترابيزات تحضير" }) + "</div>" +
-      '<div class="card"><h2>الصور</h2>' + imgList("images", 24) + "</div>" +
-      '<div class="card"><h2>فيديو (اختياري)</h2>' + tf("رابط الفيديو", "video", { dir: "ltr", ph: "https://www.youtube.com/watch?v=...", hint: "رابط يوتيوب أو فيميو أو فيسبوك أو ملف mp4 (لازم يبدأ بـ https)، أو ارفع فيديو من الجهاز تحت." }) + vidUp("video") + "</div>" +
+      '<div class="card"><h2>الصور</h2><p class="muted">أول صورة هي الصورة الرئيسية على كارت المشروع. بتظهر كلها في صفحة المشروع.</p>' + imgList("images", 40) + "</div>" +
+      '<div class="card"><h2>الفيديوهات (اختياري)</h2><p class="muted">ضيف أي عدد (حتى 12). كل فيديو رابط (يوتيوب أو فيميو أو فيسبوك أو mp4) أو ارفعه من الجهاز.</p>' +
+      (d.videos || []).map(function (v, i) {
+        return '<div class="rep-row">' + tf("فيديو " + (i + 1), "videos." + i, { dir: "ltr", ph: "https://www.youtube.com/watch?v=..." }) + vidUp("videos." + i) + rmBtn("videos", i) + "</div>";
+      }).join("") + ((d.videos || []).length < 12 ? addBtn("videos", "", "إضافة فيديو") : "") + "</div>" +
       '<div class="card"><h2>تفاصيل المشروع</h2>' + bi("وصف", "detAr", "detEn", { area: true, rows: 4 }) + "</div>";
   }
   function editProject(id) {
     var existing = id && content.projects.filter(function (x) { return x.id === id; })[0];
-    var draft = existing ? clone(existing) : { id: "", type: "restaurant", ar: "", en: "", items: { ar: "", en: "" }, detAr: "", detEn: "", video: "", images: [] };
+    var draft = existing ? clone(existing) : { id: "", type: "restaurant", ar: "", en: "", items: { ar: "", en: "" }, detAr: "", detEn: "", videos: [], images: [] };
+    if (existing) { draft.videos = (draft.videos || []).slice(); if (draft.video && draft.videos.indexOf(draft.video) < 0) draft.videos.unshift(draft.video); }
+    delete draft.video;
     editor(existing ? "تعديل: " + (existing.ar || existing.en) : "مشروع جديد", draft, projectBody, function (d) {
       if (!d.ar.trim() && !d.en.trim()) { toast("اكتب اسم المشروع", true); return false; }
       if ((!d.en.trim() || !d.ar.trim()) && !confirm("اسم المشروع " + (d.en.trim() ? "بالعربي" : "بالإنجليزي") + " فاضي، فهيظهر باللغة التانية في النسخة دي من الموقع. تحفظ كده؟")) return false;
-      d.video = (d.video || "").trim();
-      if (!videoOk(d.video)) { toast("رابط الفيديو لازم يبدأ بـ https", true); return false; }
+      d.videos = (d.videos || []).map(function (v) { return String(v || "").trim(); }).filter(Boolean);
+      for (var vi = 0; vi < d.videos.length; vi++) if (!videoOk(d.videos[vi])) { toast("رابط الفيديو رقم " + (vi + 1) + " لازم يبدأ بـ https", true); return false; }
+      d.video = "";
       var snap = clone(content);
       if (existing) content.projects = content.projects.map(function (x) { return x.id === id ? clone(d) : x; });
       else { d.id = slug(d.en) || rid("project"); content.projects.push(clone(d)); }

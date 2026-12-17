@@ -353,7 +353,8 @@ function normalize(b) {
     items: bi(p.items),
     detAr: s(p.detAr, 4000), detEn: s(p.detEn, 4000),
     video: videoUrl(p.video),
-    images: imgs(p.images, 24)
+    videos: arr(p.videos).slice(0, 12).map(videoUrl).filter(Boolean),
+    images: imgs(p.images, 40)
   })).filter((p) => p.ar || p.en), "project");
 
   return { site, categories, products, projects };
