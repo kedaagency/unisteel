@@ -260,7 +260,7 @@
     pj.i = (i + pj.items.length) % pj.items.length;
     var it = pj.items[pj.i];
     var body = it.t === "img"
-      ? '<img src="' + esc(it.u) + '" alt="' + esc(pj.title) + '" data-zoom="1">'
+      ? '<img class="pj-bg" src="' + esc(it.u) + '" alt="" aria-hidden="true"><img src="' + esc(it.u) + '" alt="' + esc(pj.title) + '" data-zoom="1">'
       : videoHtml(it.u, !play);
     st.querySelector(".pj-view").innerHTML = body;
     var c = st.querySelector(".pj-count");
@@ -668,10 +668,21 @@
     update();
   }
 
+  /* the floating call / WhatsApp buttons step aside while the footer (with its own call / WhatsApp buttons) is on screen */
+  var footerIO = null;
+  function watchFooter() {
+    var f = $(".site-footer");
+    if (!f || !("IntersectionObserver" in window)) return;
+    if (footerIO) footerIO.disconnect();
+    footerIO = new IntersectionObserver(function (e) { document.body.classList.toggle("at-footer", e[0].isIntersecting); }, { rootMargin: "0px 0px -40px 0px" });
+    footerIO.observe(f);
+  }
+
   function renderAll(first) {
     applyStatic();
     renderHeader();
     renderFooter();
+    watchFooter();
     if (renderers[page]) renderers[page]();
     initReveal(!first);
     initChrome();
@@ -753,20 +764,26 @@
     c.style.setProperty("--my", Math.round(e.clientY - r.top) + "px");
   }, { passive: true });
 
+  // a field marked invalid clears as soon as the visitor fixes it
+  document.addEventListener("input", function (e) {
+    if (e.target.closest && e.target.closest("#quote-form") && e.target.hasAttribute("aria-invalid")) e.target.removeAttribute("aria-invalid");
+  });
+
   document.addEventListener("submit", function (e) {
     if (e.target.id !== "quote-form") return;
     e.preventDefault();
     var f = e.target;
     var status = $("#form-status");
     var v = function (id) { return (f.querySelector(id).value || "").trim(); };
-    var bad = !v("#f-name") ? "#f-name" : (v("#f-phone").replace(/\D/g, "").length < 7 ? "#f-phone" : "");
+    var bad = [];
+    if (!v("#f-name")) bad.push("#f-name");
+    if (v("#f-phone").replace(/\D/g, "").length < 7) bad.push("#f-phone");
     f.querySelectorAll("[aria-invalid]").forEach(function (el) { el.removeAttribute("aria-invalid"); });
-    if (bad) {
+    if (bad.length) {
       status.textContent = t(!v("#f-name") || !v("#f-phone") ? "f.required" : "f.phone.invalid");
       status.classList.add("show", "err");
-      var badEl = f.querySelector(bad);
-      badEl.setAttribute("aria-invalid", "true");
-      badEl.focus(); // also scrolls the offending field into view on phones
+      bad.forEach(function (id) { f.querySelector(id).setAttribute("aria-invalid", "true"); });
+      f.querySelector(bad[0]).focus(); // also scrolls the offending field into view on phones
       return;
     }
     f.querySelectorAll("[aria-invalid]").forEach(function (el) { el.removeAttribute("aria-invalid"); });

@@ -689,3 +689,82 @@ body.scrolled .pill { box-shadow: 0 16px 36px rgba(0, 0, 0, .32); }
   .marquee-track { animation: marq 38s linear infinite; }
 }
 @media (prefers-reduced-motion: reduce) { .marquee-track { transform: none; } .marquee { overflow-x: auto; } }
+
+/* ===== QA pass: layout fixes and small polish ===== */
+/* contact: a long product name in the dropdown must not push the form wider than a small phone */
+.contact-grid > *, .form-row > *, .field { min-width: 0; }
+.field select { max-width: 100%; text-overflow: ellipsis; }
+@media (max-width: 520px) { .form, .info-card { padding: 20px; border-radius: 24px; } }
+/* fields that failed validation are marked, not only announced in the status line */
+.field [aria-invalid="true"] { border-color: #d93025; background: var(--card); box-shadow: 0 0 0 3px rgba(217, 48, 37, .14); }
+:root[data-theme="dark"] .field [aria-invalid="true"] { border-color: #ff8a7a; box-shadow: 0 0 0 3px rgba(255, 138, 122, .16); }
+
+/* tick bullets: the check mark itself is never mirrored (in Arabic it used to render as ">") */
+.ticks li::after { border-inline-start: 0; border-left: 2px solid #fff; }
+
+/* headings: the FAQ title gets the same orange rule as every other section title */
+.faq-wrap h2::after { content: ""; display: block; width: 44px; height: 4px; border-radius: 99px; background: var(--orange); margin-top: 14px; }
+.hero .eyebrow { text-wrap: balance; }
+@media (max-width: 520px) { .hero .eyebrow { font-size: .76rem; letter-spacing: .03em; } }
+
+/* product cards: "Details" sits on the same line in every card of a row */
+.product-card .cat-body { display: flex; flex-direction: column; }
+.product-card .tag, .product-card .cat-more { align-self: flex-start; }
+.product-card .cat-more { margin-top: auto; padding-top: 10px; }
+/* the category tag on product / project pages sits on the page background, so it needs its own surface */
+.product-info .tag, .pj-info .tag { background: var(--card); }
+
+/* the arrow circle on an orange button: in dark mode the arrow used the (light) text colour and vanished into the white circle */
+.btn-ico { color: #1b1b1b; }
+
+/* tablets: no lone card left on its own row (4 steps / 4 facts as 2 x 2, 3 services / 3 projects in one row) */
+@media (min-width: 600px) and (max-width: 1023px) { .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 600px) and (max-width: 959px) { .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 700px) and (max-width: 959px) {
+  .svc-grid, .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  .svc { padding: 16px; }
+  .svc .btn { font-size: .85rem; gap: 8px; padding-inline: 14px 6px; white-space: nowrap; }
+  .svc .btn .btn-ico { width: 26px; height: 26px; }
+}
+@media (max-width: 699px) { .svc-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* venue circles: two per row even on 320px phones */
+@media (max-width: 400px) {
+  .circles { gap: 20px 16px; }
+  .circle, .circle .ph { width: min(150px, calc((100vw - 64px) / 2)); }
+  .circle .ph { height: auto; aspect-ratio: 1; }
+}
+
+/* mobile menu button turns into a close (X) while the menu is open */
+.menu-btn span, .menu-btn span::before, .menu-btn span::after { transition: transform .25s ease, top .25s ease, background-color .2s ease; }
+.menu-btn[aria-expanded="true"] span { background-color: transparent; }
+.menu-btn[aria-expanded="true"] span::before { top: 0; transform: rotate(45deg); }
+.menu-btn[aria-expanded="true"] span::after { top: 0; transform: rotate(-45deg); }
+
+/* floating call / WhatsApp: smaller on phones, and they step aside once the footer (which has its own call / WhatsApp buttons) is on screen */
+.float-stack { transition: opacity .25s ease, transform .25s ease, visibility .25s; }
+body.at-footer .float-stack { opacity: 0; visibility: hidden; transform: translateY(16px); pointer-events: none; }
+@media (max-width: 700px) {
+  .float-stack { inset-block-end: 14px; inset-inline-end: 14px; gap: 10px; }
+  .float-btn { width: 48px; height: 48px; }
+  .float-btn svg { width: 25px; height: 25px; }
+  .footer-bottom { padding-bottom: 24px; }
+}
+@media (min-width: 701px) and (max-width: 1300px) { .footer-bottom { padding-inline-end: 0; } }
+
+/* footer on phones / tablets: links and categories side by side instead of one long column */
+@media (max-width: 799px) {
+  .footer-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 36px 20px; }
+  .footer-brand, .footer-grid > .f-col:last-child { grid-column: 1 / -1; }
+}
+
+/* popup: room for the close button above the photo / video instead of on top of it */
+.modal-box { padding: 60px 18px 18px; }
+.modal-box > .modal-close + .video { margin-top: 0; }
+/* enlarged photo always fits the screen (no scrolling inside the popup) */
+.modal-box img.lb { max-height: calc(92vh - 78px); object-fit: contain; background: var(--frame); }
+.modal-box:has(> img.lb) { width: auto; min-width: min(100%, 300px); }
+.modal-box:has(> img.lb) img.lb { width: auto; max-width: 100%; margin-inline: auto; }
+/* project viewer: a photo that does not fill the frame sits on a soft, blurred copy of itself instead of black bars */
+.pj-view > img.pj-bg { position: absolute; inset: 0; object-fit: cover; filter: blur(22px) brightness(.6); transform: scale(1.15); cursor: default; pointer-events: none; }
+.pj-view > img[data-zoom] { position: relative; }
