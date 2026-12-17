@@ -419,6 +419,16 @@
       }
       hm.classList.toggle("has-img", !!hi);
 
+      // slow ticker of the places and promises, right under the hero
+      var heroEl = $(".hero"), mq = $("#home-marquee");
+      if (heroEl && !mq) { mq = document.createElement("div"); mq.id = "home-marquee"; mq.className = "marquee"; mq.setAttribute("aria-hidden", "true"); heroEl.parentNode.insertBefore(mq, heroEl.nextSibling); }
+      if (mq) {
+        var words = [];
+        PROJECT_TYPES.forEach(function (v, i) { words.push(t("venue." + v.id)); if (CATEGORIES[i]) words.push(rawName(CATEGORIES[i])); });
+        var row = words.map(function (w) { return "<span>" + w + "</span>"; }).join("");
+        mq.innerHTML = '<div class="marquee-track">' + row + row + row + row + "</div>";
+      }
+
       // two product cards floating over the hero photo
       var hf = $("#hero-floats");
       if (hf && direct) hf.innerHTML = ""; // a looping factory video plays on its own: nothing on top of it
@@ -643,11 +653,15 @@
     bar.className = "progress"; bar.setAttribute("aria-hidden", "true");
     document.body.appendChild(bar);
     var ticking = false;
+    var calmMotion = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var parallaxEl = document.querySelector("#hero-media");
+    if (parallaxEl && !calmMotion) parallaxEl.classList.add("parallax");
     function update() {
       ticking = false;
       var max = document.documentElement.scrollHeight - window.innerHeight;
       bar.style.setProperty("--p", max > 0 ? Math.min(1, window.scrollY / max).toFixed(4) : 0);
       document.body.classList.toggle("scrolled", window.scrollY > 12);
+      if (parallaxEl && !calmMotion) parallaxEl.style.translate = "0 " + Math.round(Math.min(window.scrollY, 1000) * 0.1) + "px";
     }
     window.addEventListener("scroll", function () { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
     window.addEventListener("resize", update);
@@ -729,6 +743,15 @@
       pjShow(pj.i + ((dx < 0) === !rtl ? 1 : -1));
     }, { passive: true });
   })();
+
+  document.addEventListener("pointermove", function (e) {
+    if (e.pointerType === "touch" || !e.target.closest) return;
+    var c = e.target.closest(".product-card, .cat-card, .project-card, .step, .person, .svc, .fact");
+    if (!c) return;
+    var r = c.getBoundingClientRect();
+    c.style.setProperty("--mx", Math.round(e.clientX - r.left) + "px");
+    c.style.setProperty("--my", Math.round(e.clientY - r.top) + "px");
+  }, { passive: true });
 
   document.addEventListener("submit", function (e) {
     if (e.target.id !== "quote-form") return;

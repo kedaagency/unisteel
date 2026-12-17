@@ -646,3 +646,46 @@ body.scrolled .pill { box-shadow: 0 16px 36px rgba(0, 0, 0, .32); }
 @media (max-width: 700px) { .footer-bottom { flex-direction: column; text-align: center; padding-bottom: 96px; } }
 .footer-big { -webkit-text-stroke: 0; color: #252525; }
 [dir="rtl"] .f-person b { text-align: right; }
+
+/* ===== full-width hero video with soft fades, plus a bit of life across the site ===== */
+.hero-frame { position: relative; overflow: hidden; }
+.hero-frame > .container { position: relative; z-index: 1; }
+.hero-media-wrap.container { max-width: none; width: calc(100% + 20px); padding-inline: 0; margin-inline: -10px; margin-top: -120px; }
+.hero-media-wrap .chips { padding-inline: 20px; }
+.hero-media { border: 0; border-radius: 0; box-shadow: none; aspect-ratio: 21 / 9; max-height: 82vh; min-height: 260px; overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 20%, #000 78%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 20%, #000 78%, transparent 100%); }
+.hero-media.has-img::after { display: none; }
+:root[data-theme="dark"] .hero-media { border: 0; }
+@media (max-width: 700px) { .hero-media { aspect-ratio: 4 / 3; max-height: none; } .hero-media-wrap.container { margin-top: -90px; } }
+.hero-media.parallax > video, .hero-media.parallax > img { scale: 1.1; }
+
+/* ticker band */
+.marquee { overflow: hidden; direction: ltr; padding-block: 18px; margin-top: 8px; -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); }
+.marquee-track { display: flex; width: max-content; }
+.marquee-track span { flex: none; display: inline-flex; align-items: center; gap: 28px; padding-inline-end: 28px; font-family: var(--font-head); font-weight: 700; font-size: clamp(1.05rem, 2.4vw, 1.6rem); color: var(--steel); opacity: .75; white-space: nowrap; direction: rtl; }
+.marquee-track span::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--orange); flex: none; }
+[dir="ltr"] .marquee-track span { direction: ltr; }
+
+/* glowing cards: a soft light follows the pointer */
+.step, .person, .svc, .fact { position: relative; }
+.product-card::after, .cat-card::after, .project-card::after, .step::after, .person::after, .svc::after, .fact::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: radial-gradient(280px circle at var(--mx, 50%) var(--my, 50%), rgba(242, 107, 29, .11), transparent 65%); opacity: 0; transition: opacity .3s ease; pointer-events: none; z-index: 1; }
+.product-card:hover::after, .cat-card:hover::after, .project-card:hover::after, .step:hover::after, .person:hover::after, .svc:hover::after, .fact:hover::after { opacity: 1; }
+
+@keyframes drift1 { from { transform: translate(0, 0) scale(1); } to { transform: translate(90px, 60px) scale(1.18); } }
+@keyframes drift2 { from { transform: translate(0, 0) scale(1.1); } to { transform: translate(-80px, -50px) scale(.92); } }
+@keyframes shimmer { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+@keyframes marq { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: no-preference) {
+  /* slow drifting colour behind the hero text and the dark call-to-action band */
+  .hero-frame::before, .hero-frame::after, .cta-band::before { content: ""; position: absolute; border-radius: 50%; filter: blur(80px); pointer-events: none; z-index: 0; }
+  .hero-frame::before { width: 520px; height: 520px; top: -220px; inset-inline-start: -140px; background: rgba(242, 107, 29, .30); animation: drift1 15s ease-in-out infinite alternate; }
+  .hero-frame::after { width: 480px; height: 480px; bottom: -240px; inset-inline-end: -120px; background: rgba(110, 135, 160, .30); animation: drift2 19s ease-in-out infinite alternate; }
+  .cta-band { position: relative; overflow: hidden; }
+  .cta-band > .container { position: relative; z-index: 1; }
+  .cta-band::before { width: 420px; height: 420px; top: -200px; inset-inline-end: -80px; background: rgba(242, 107, 29, .28); animation: drift1 14s ease-in-out infinite alternate; }
+  /* the orange word in the hero title gently shimmers */
+  .hero h1 em { background: linear-gradient(100deg, var(--orange) 25%, #ffb37d 50%, var(--orange) 75%); background-size: 240% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shimmer 6s ease-in-out infinite; }
+  .marquee-track { animation: marq 38s linear infinite; }
+}
+@media (prefers-reduced-motion: reduce) { .marquee-track { transform: none; } .marquee { overflow-x: auto; } }
