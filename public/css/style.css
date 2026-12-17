@@ -106,8 +106,8 @@ h1 em, h2 em { font-style: normal; color: var(--orange); }
   background: var(--inv); color: #fff; border-radius: 999px; height: 60px;
   padding-inline: 20px 8px; max-width: 1000px; margin-inline: auto; box-shadow: 0 10px 30px rgba(0,0,0,.18);
 }
-.logo { display: flex; align-items: center; }
-.logo-img { height: 36px; width: auto; flex: none; }
+.logo { display: flex; align-items: center; flex: none; }
+.logo-img { height: 36px; width: auto; max-width: none; aspect-ratio: 400 / 182; object-fit: contain; flex: none; }
 .footer-logo .logo-img { height: 60px; }
 .nav { display: none; align-items: center; gap: 2px; }
 .nav a { padding: 6px 14px; border-radius: 999px; font-weight: 600; font-size: .92rem; color: #cfd3d6; }
@@ -573,3 +573,15 @@ body.scrolled .pill { box-shadow: 0 16px 36px rgba(0, 0, 0, .32); }
   .float-btn { transition: transform .2s ease; }
   .float-btn:hover { transform: scale(1.08); }
 }
+
+/* very narrow phones: tighten the header so the logo keeps its size and nothing spills out of the pill */
+@media (max-width: 380px) {
+  .pill { gap: 4px; padding-inline-start: 8px; padding-inline-end: 8px; }
+  .header-actions { gap: 5px; }
+  .lang-btn { padding: 6px 9px; font-size: .78rem; }
+  .theme-btn { width: 34px; height: 34px; }
+  .menu-btn { width: 36px; height: 36px; }
+  .logo-img { height: 30px; }
+}
+
+@media (min-width: 1101px) { html[lang="en"] .nav a { padding-inline: 10px; } }
