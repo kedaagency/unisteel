@@ -207,7 +207,7 @@
       "<div><h4>" + t("footer.links") + "</h4>" + links + "</div>" +
       "<div><h4>" + t("footer.cats") + "</h4>" + cats + "</div>" +
       "<div><h4>" + t("footer.contact") + "</h4>" + phones + email + '<a href="' + waLink(t("wa.general")) + '" target="_blank" rel="noopener">' + t("common.wa") + "</a></div>" +
-      '</div><div class="footer-big">' + t("footer.big") + '</div><div class="footer-bottom">© ' + new Date().getFullYear() + " UNI STEEL. " + t("footer.rights") + "</div></div></footer>" +
+      '</div><div class="footer-big">' + t("footer.big") + '</div><div class="footer-bottom"><span>© ' + new Date().getFullYear() + " UNI STEEL. " + t("footer.rights") + '</span><a class="powered" href="https://www.kedaagency.com" target="_blank" rel="noopener" aria-label="Powered by Keda Agency"><span>Powered by</span><img src="img/keda-logo-white.webp" alt="Keda Agency" width="320" height="131" loading="lazy"></a></div></div></footer>' +
       '<div class="float-stack"><a class="float-btn call-float" href="' + telLink(SITE.phones[0]) + '" aria-label="' + t("float.call") + '">' + CALL_ICON + "</a>" +
       '<a class="float-btn wa-float" href="' + waLink(t("wa.general")) + '" target="_blank" rel="noopener" aria-label="WhatsApp">' + WA_ICON + "</a></div>";
   }
