@@ -197,17 +197,23 @@
     var links = NAV.map(function (n) { return '<a href="' + n[0] + '">' + t(n[1]) + "</a>"; }).join("");
     var phones = contactList().map(function (c) {
       var nm = contactName(c);
-      return '<a href="' + telLink(c.phone) + '">' + (nm ? esc(nm) + " · " : "") + '<span class="ltr">' + esc(c.phone) + "</span></a>";
+      return '<a class="f-person" href="' + telLink(c.phone) + '">' + (nm ? "<small>" + esc(nm) + "</small>" : "") + '<b class="ltr">' + esc(c.phone) + "</b></a>";
     }).join("");
-    var email = SITE.email ? '<a class="ltr" href="mailto:' + esc(SITE.email) + '">' + esc(SITE.email) + "</a>" : "";
+    var email = SITE.email ? '<a class="f-person" href="mailto:' + esc(SITE.email) + '"><small>' + t("info.email") + '</small><b class="ltr">' + esc(SITE.email) + "</b></a>" : "";
+    var addr = name(SITE.address || {});
+    var first = contactList()[0];
     $("#site-footer").innerHTML =
       '<footer class="site-footer"><div class="container"><div class="footer-grid">' +
-      '<div class="footer-logo"><a href="index.html" class="logo">' + logo("white") + "</a>" +
-      '<p class="footer-about">' + t("footer.about") + "</p></div>" +
-      "<div><h4>" + t("footer.links") + "</h4>" + links + "</div>" +
-      "<div><h4>" + t("footer.cats") + "</h4>" + cats + "</div>" +
-      "<div><h4>" + t("footer.contact") + "</h4>" + phones + email + '<a href="' + waLink(t("wa.general")) + '" target="_blank" rel="noopener">' + t("common.wa") + "</a></div>" +
-      '</div><div class="footer-big">' + t("footer.big") + '</div><div class="footer-bottom"><span>© ' + new Date().getFullYear() + " UNI STEEL. " + t("footer.rights") + '</span><a class="powered" href="https://www.kedaagency.com" target="_blank" rel="noopener" aria-label="Powered by Keda Agency"><span>Powered by</span><img src="img/keda-logo-white.webp" alt="Keda Agency" width="320" height="131" loading="lazy"></a></div></div></footer>' +
+      '<div class="footer-brand"><a href="index.html" class="logo">' + logo("white") + "</a>" +
+      '<p class="footer-about">' + t("footer.about") + "</p>" +
+      '<div class="f-actions">' + (first ? '<a class="f-chip" href="' + telLink(first.phone) + '">' + CALL_ICON + "<span>" + t("float.call") + "</span></a>" : "") +
+      '<a class="f-chip wa" href="' + waLink(t("wa.general")) + '" target="_blank" rel="noopener">' + WA_ICON + "<span>" + t("common.wa") + "</span></a></div></div>" +
+      '<div class="f-col"><h4>' + t("footer.links") + "</h4>" + links + "</div>" +
+      '<div class="f-col"><h4>' + t("footer.cats") + "</h4>" + cats + "</div>" +
+      '<div class="f-col"><h4>' + t("footer.contact") + "</h4>" + phones + email + (addr ? '<p class="f-addr">' + addr + "</p>" : "") + "</div>" +
+      '</div><div class="footer-big" aria-hidden="true">' + t("footer.big") + '</div>' +
+      '<div class="footer-bottom"><span class="copy">© ' + new Date().getFullYear() + " UNI STEEL. " + t("footer.rights") + '</span>' +
+      '<a class="powered" href="https://www.kedaagency.com" target="_blank" rel="noopener" aria-label="Powered by Keda Agency"><span>Powered by</span><img src="img/keda-logo-white.webp" alt="Keda Agency" width="320" height="131" loading="lazy"></a></div></div></footer>' +
       '<div class="float-stack"><a class="float-btn call-float" href="' + telLink(SITE.phones[0]) + '" aria-label="' + t("float.call") + '">' + CALL_ICON + "</a>" +
       '<a class="float-btn wa-float" href="' + waLink(t("wa.general")) + '" target="_blank" rel="noopener" aria-label="WhatsApp">' + WA_ICON + "</a></div>";
   }
