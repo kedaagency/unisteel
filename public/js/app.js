@@ -380,13 +380,13 @@
       var hv = SITE.heroVideo || "";
       var direct = /\.(mp4|webm)(\?|$)/i.test(hv);
       var still = (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) || (navigator.connection && navigator.connection.saveData);
-      hm.innerHTML = (direct ? '<video class="hero-vid" src="' + esc(hv) + '"' + (hi ? ' poster="' + esc(hi) + '"' : "") + ' muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video>'
+      hm.innerHTML = (direct ? '<video class="hero-vid" src="' + esc(hv) + '"' + (hi ? ' poster="' + esc(hi) + '"' : "") + ' muted loop playsinline' + (still ? "" : " autoplay") + ' preload="auto" aria-hidden="true" tabindex="-1"></video>'
         : hi ? '<img src="' + esc(hi) + '" alt="" fetchpriority="high">' : "") +
-        (SITE.heroVideo ? '<button class="play hero-play" type="button" data-video="' + esc(SITE.heroVideo) + '" aria-label="' + t("hero.watch") + '">' + PLAY_ICON + "<em>" + t("hero.watch") + "</em></button>" : "") +
+        (SITE.heroVideo && !direct ? '<button class="play hero-play" type="button" data-video="' + esc(SITE.heroVideo) + '" aria-label="' + t("hero.watch") + '">' + PLAY_ICON + "<em>" + t("hero.watch") + "</em></button>" : "") +
         ((hi || direct) ? "" : '<span class="ph-label">' + t("hero.media") + "</span>");
       var hvEl = direct && $(".hero-vid", hm);
-      if (hvEl && !still && window.matchMedia && matchMedia("(min-width: 760px)").matches) {
-        hvEl.preload = "auto";
+      if (hvEl && !still) {
+        hvEl.muted = true;
         var pp = hvEl.play();
         if (pp && pp.catch) pp.catch(function () {});
       }
@@ -394,7 +394,8 @@
 
       // two product cards floating over the hero photo
       var hf = $("#hero-floats");
-      if (hf) {
+      if (hf && direct) hf.innerHTML = ""; // a looping factory video plays on its own: nothing on top of it
+      else if (hf) {
         var picks = ["pizza-oven", "display-showcase"].map(function (id) { return byId(PRODUCTS, id); }).filter(function (p) { return p && p.images && p.images[0]; });
         if (picks.length < 2) picks = PRODUCTS.filter(function (p) { return p.images && p.images[0]; }).slice(0, 2);
         hf.innerHTML = picks.map(function (p) {
