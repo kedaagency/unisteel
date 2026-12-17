@@ -318,7 +318,7 @@
 
   /* ---------- page renderers ---------- */
   /* ---------- auto-moving product strip (home) ----------
-     The cards are doubled so the strip can loop without a jump. It pauses on hover, touch, keyboard focus,
+     The cards are doubled so the strip can loop without a jump. It keeps moving under the mouse; it only pauses while the visitor drags / touches it,
      while the tab is hidden or the strip is off screen, and it stays still when the visitor prefers reduced motion.
      People can still drag / swipe it by hand. */
   var RAIL_SPEED = 42; // pixels per second
@@ -355,16 +355,12 @@
     rail.bound = true;
     var hold = function () { rail.hold = true; };
     var release = function (ms) { return function () { rail.hold = false; rail.resumeAt = performance.now() + ms; }; };
-    el.addEventListener("pointerenter", hold);
-    el.addEventListener("pointerleave", release(600));
     el.addEventListener("pointerdown", hold);
     el.addEventListener("pointerup", release(2500));
     el.addEventListener("pointercancel", release(2500));
     el.addEventListener("touchstart", hold, { passive: true });
     el.addEventListener("touchend", release(2500), { passive: true });
     el.addEventListener("wheel", function () { rail.resumeAt = performance.now() + 2500; }, { passive: true });
-    el.addEventListener("focusin", hold);
-    el.addEventListener("focusout", release(600));
     if ("IntersectionObserver" in window) new IntersectionObserver(function (e) { rail.visible = e[0].isIntersecting; }).observe(el);
     rail.raf = requestAnimationFrame(railLoop);
   }

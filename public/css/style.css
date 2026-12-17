@@ -546,3 +546,30 @@ body.scrolled .pill { box-shadow: 0 16px 36px rgba(0, 0, 0, .32); }
 :root[data-theme="dark"] .form-status.err { background: #3a1d19; color: #ffb4a6; }
 /* the floating call / WhatsApp buttons must not cover the footer's last lines on phones */
 @media (max-width: 700px) { .footer-bottom { padding-bottom: 92px; } }
+
+/* more light motion (skipped when the visitor asks for reduced motion) */
+@keyframes sheen { from { transform: translateX(-130%) skewX(-18deg); } to { transform: translateX(260%) skewX(-18deg); } }
+@keyframes grow { from { width: 0; } to { width: 44px; } }
+@media (prefers-reduced-motion: no-preference) {
+  body { animation: fade .5s ease both; }
+  /* a light sweeps across orange buttons on hover */
+  .btn-primary { position: relative; overflow: hidden; isolation: isolate; }
+  .btn-primary::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 38%; background: linear-gradient(90deg, transparent, rgba(255,255,255,.38), transparent); transform: translateX(-130%) skewX(-18deg); pointer-events: none; z-index: -1; }
+  .btn-primary:hover::after { animation: sheen .85s ease; }
+  /* menu links: line slides in */
+  .nav a:not(.active) { position: relative; }
+  .nav a:not(.active)::after { content: ""; position: absolute; inset-inline: 14px; bottom: 2px; height: 2px; border-radius: 2px; background: var(--orange); transform: scaleX(0); transform-origin: 50% 50%; transition: transform .25s ease; }
+  .nav a:not(.active):hover::after { transform: scaleX(1); }
+  /* cards: an orange edge grows along the top */
+  .product-card, .cat-card, .project-card { position: relative; }
+  .product-card::before, .cat-card::before, .project-card::before { content: ""; position: absolute; top: 0; inset-inline: 0; height: 3px; background: var(--orange); transform: scaleX(0); transform-origin: 0 50%; transition: transform .35s ease; z-index: 2; pointer-events: none; }
+  [dir="rtl"] .product-card::before, [dir="rtl"] .cat-card::before, [dir="rtl"] .project-card::before { transform-origin: 100% 50%; }
+  .product-card:hover::before, .cat-card:hover::before, .project-card:hover::before { transform: scaleX(1); }
+  /* the orange line under headings draws itself as the heading appears */
+  .section-head.in h2::after, .row-head.in h2::after { animation: grow .6s ease .12s both; }
+  /* strip cards and floating buttons */
+  #home-rail .product-card { transition: transform .25s ease, box-shadow .25s ease; }
+  #home-rail .product-card:hover { transform: translateY(-5px); box-shadow: 0 16px 34px rgba(0,0,0,.14); }
+  .float-btn { transition: transform .2s ease; }
+  .float-btn:hover { transform: scale(1.08); }
+}
